@@ -21,97 +21,87 @@ Any App (YouTube, Spotify, Browser, etc.)
 
 ---
 
-## Complete Setup Guide (Beginner Friendly)
+## Option A — Download the App (Easiest)
+
+If you just want to use MusicMute without touching Terminal or Python:
+
+### Step 1 — Install BlackHole
+
+BlackHole is a free audio tool that lets MusicMute hear your Mac's audio.
+
+1. Open **Terminal** (press `Cmd + Space`, type "Terminal", press Enter)
+2. Paste this and press Enter:
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   ```
+3. After Homebrew installs, paste this and press Enter:
+   ```bash
+   brew install blackhole-2ch
+   ```
+4. **Restart your Mac** (Apple logo → Restart)
+
+After restarting, verify BlackHole is installed:
+1. Open **System Settings** → **Sound** → **Output**
+2. You should see **BlackHole 2ch** in the list
+
+### Step 2 — Download MusicMute
+
+Download `MusicMute.app` from the [Releases](https://github.com/snayeemu/HaramMuteMac/releases) page.
+
+### Step 3 — Use It
+
+1. **Double-click** `MusicMute.app` to open it
+2. The app appears in your **menu bar** (top-right of screen, near the clock)
+3. Click the menu bar icon and select **Show Window**
+4. Wait for "Model loaded" message (first launch may take a minute)
+5. In the app, select your **speakers or headphones** as Output Device
+6. Open **System Settings → Sound → Output** and select **BlackHole 2ch**
+7. Click **Start Service** in the app
+8. Play any audio — YouTube, Spotify, anything — you'll hear only vocals
+
+---
+
+## Option B — Run from Source (For Developers)
+
+### Prerequisites
+
+- **Python 3.11+** (check with `python3 --version`)
+- **BlackHole 2ch** (virtual audio device)
+- **Git** (check with `git --version`)
 
 ### Step 1 — Install Homebrew (skip if already installed)
 
-Homebrew is a package manager for macOS. Open **Terminal** (search for it in Spotlight with `Cmd + Space`) and paste:
+Open **Terminal** (`Cmd + Space`, type "Terminal", press Enter) and paste:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-Follow the on-screen instructions. You may be asked for your Mac password (type it and press Enter — it won't show on screen, that's normal).
-
-### Step 2 — Install Python 3
-
-Check if you already have Python 3:
+### Step 2 — Install Python and BlackHole
 
 ```bash
-python3 --version
+brew install python@3.12 blackhole-2ch
 ```
 
-If it shows `Python 3.11` or higher, skip to Step 3. Otherwise:
+**Restart your Mac** after installing BlackHole.
+
+### Step 3 — Clone and set up
 
 ```bash
-brew install python@3.12
-```
-
-### Step 3 — Install BlackHole (virtual audio device)
-
-BlackHole is a free tool that lets MusicMute capture all audio from your Mac.
-
-```bash
-brew install blackhole-2ch
-```
-
-**Important — Restart your Mac after installing BlackHole.** This is required for macOS to recognize the new audio device.
-
-After restarting, verify BlackHole is available:
-1. Open **System Settings** (click the Apple logo → System Settings)
-2. Go to **Sound**
-3. Under **Output**, you should see **BlackHole 2ch** in the list
-
-If you don't see it, open Terminal and run:
-```bash
-sudo killall coreaudiod
-```
-(Enter your password when asked. This restarts the Mac's audio system.)
-
-### Step 4 — Download MusicMute
-
-Open Terminal and run:
-
-```bash
-cd ~/Downloads
-git clone https://github.com/YOUR_USERNAME/HaramMuteMac.git
+git clone https://github.com/snayeemu/HaramMuteMac.git
 cd HaramMuteMac
-```
-
-> Replace `YOUR_USERNAME` with your actual GitHub username.
-
-### Step 5 — Create a Virtual Environment
-
-This keeps MusicMute's dependencies separate from your system Python.
-
-```bash
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-You should see `(.venv)` at the beginning of your Terminal prompt. This means the virtual environment is active.
-
-> **Note:** Every time you open a new Terminal window to run MusicMute, you need to run `source .venv/bin/activate` first.
-
-### Step 6 — Install Dependencies
-
-```bash
 pip install torch torchaudio numpy sounddevice PyQt6 certifi
 ```
 
-This downloads PyTorch (the AI framework) and other required libraries. It may take a few minutes.
-
-### Step 7 — Run MusicMute
+### Step 4 — Run
 
 ```bash
 python -m app.main
 ```
 
-The app window will appear. The first time you run it, it will download the AI model (~300MB). This only happens once — subsequent launches are fast.
-
-You should see:
-- **Input Device: BlackHole 2ch** (if it says "not found", go back to Step 3)
-- **Model loaded** message in the log after a minute
+> **Note:** Every time you open a new Terminal to run MusicMute, run `source .venv/bin/activate` first.
 
 ---
 

@@ -17,6 +17,9 @@ build/
 # macOS
 .DS_Store
 
+# Icon build artifacts
+assets/icon.iconset/
+
 # IDE
 .vscode/
 .idea/
