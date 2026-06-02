@@ -5,10 +5,6 @@ BLOCK_SIZE = 4048
 MAX_BUFFER_SIZE = 16000
 BACK_OFFSET = 1024
 
-# Overlap-Add reconstruction
-OLA_HOP_SIZE = 4096          # Output chunk size (~93ms)
-OLA_WINDOW_SIZE = 12288      # Analysis window (3x hop, ~279ms)
-
 # Input normalization
 TARGET_RMS = 0.1             # Target input RMS level
 MAX_GAIN = 10.0              # Maximum normalization gain

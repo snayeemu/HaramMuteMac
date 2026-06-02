@@ -19,9 +19,7 @@ import torchaudio.utils.download as ta_download
 from app.config import (
     SAMPLE_RATE, CHANNELS, BLOCK_SIZE, MAX_BUFFER_SIZE,
     BACK_OFFSET, MODEL_CACHE_DIR, BLACKHOLE_DEVICE_NAME,
-    OLA_HOP_SIZE, OLA_WINDOW_SIZE,
     TARGET_RMS, MAX_GAIN,
-    WARMUP_FILL_RATIO,
     VOCAL_MIX_RATIO, OTHER_MIX_RATIO,
 )
 
@@ -64,17 +62,13 @@ class AudioWorker(QObject):
         self.back = BACK_OFFSET
         self.buffer = None
 
-        # Overlap-Add state
-        self.ola_buffer = np.zeros(OLA_WINDOW_SIZE + OLA_HOP_SIZE, dtype=np.float32)
-        self.hanning_window = np.hanning(OLA_WINDOW_SIZE).astype(np.float32)
-        self._inference_counter = 0
+        # Cross-fade state
+        self._prev_tail = None
+        self.crossfade_size = 512
 
-        # Buffer warm-up state
+        # Warm-up state
         self._buffer_fill = 0
         self._warmed_up = False
-
-        # Previous output for DC offset tracking
-        self._prev_output = np.zeros((OLA_HOP_SIZE, CHANNELS), dtype=np.float32)
 
     def _select_device(self):
         """Select best available device: MPS (Apple Silicon) > CPU."""
@@ -107,13 +101,13 @@ class AudioWorker(QObject):
         return chunk
 
     def extract_vocals(self, chunk):
-        """Run Demucs inference with OLA reconstruction, return vocals only."""
+        """Run Demucs inference on audio chunk, return vocals only."""
         # --- Warm-up: fill buffer before producing output ---
         if not self._warmed_up:
             self.buffer = np.concatenate([self.buffer, chunk], axis=0)
             self.buffer = self.buffer[-self.max_buffer_size:, :]
             self._buffer_fill += len(chunk)
-            if self._buffer_fill >= self.max_buffer_size * WARMUP_FILL_RATIO:
+            if self._buffer_fill >= self.max_buffer_size * 0.5:
                 self._warmed_up = True
                 self.log_signal.emit("Buffer warmed up — audio output starting.")
             return np.zeros((len(chunk), CHANNELS), dtype=np.float32)
@@ -134,7 +128,7 @@ class AudioWorker(QObject):
             e = time()
 
         processing_ms = (e - s) * 1000
-        block_ms = (OLA_HOP_SIZE / SAMPLE_RATE) * 1000
+        block_ms = (self.block_size / SAMPLE_RATE) * 1000
         self.timing_signal.emit(processing_ms, block_ms)
 
         # --- Extract stems ---
@@ -145,36 +139,26 @@ class AudioWorker(QObject):
         # --- Vocal enrichment: mix in some "other" for fuller sound ---
         enriched = vocals * VOCAL_MIX_RATIO + other * OTHER_MIX_RATIO
 
-        # --- Overlap-Add reconstruction ---
-        # Take the center of the output (highest quality region)
-        center = enriched.shape[0] // 2
-        half_win = OLA_WINDOW_SIZE // 2
-        start = max(0, center - half_win)
-        end = min(enriched.shape[0], center + half_win)
-        window_chunk = enriched[start:end]
-
-        # Pad if window is shorter than expected
-        if window_chunk.shape[0] < OLA_WINDOW_SIZE:
-            pad = np.zeros((OLA_WINDOW_SIZE - window_chunk.shape[0], CHANNELS), dtype=np.float32)
-            window_chunk = np.concatenate([pad, window_chunk], axis=0)
-
-        # Apply Hanning window and add to OLA buffer
-        self.ola_buffer[:OLA_WINDOW_SIZE] += window_chunk[:OLA_WINDOW_SIZE] * self.hanning_window[:, np.newaxis]
-
-        # Extract output from front of OLA buffer
-        output = self.ola_buffer[:OLA_HOP_SIZE].copy()
-
-        # Shift OLA buffer
-        self.ola_buffer = np.roll(self.ola_buffer, -OLA_HOP_SIZE, axis=0)
-        self.ola_buffer[-OLA_HOP_SIZE:] = 0.0
+        # --- Apply back offset for latency compensation ---
+        vocals_out = enriched[-self.block_size - self.back: -self.back if self.back > 0 else None, :]
 
         # --- DC offset removal ---
-        output = output - np.mean(output, axis=0)
+        vocals_out = vocals_out - np.mean(vocals_out, axis=0)
 
-        # --- Soft limiter (tanh instead of hard clip) ---
-        output = np.tanh(output)
+        # --- Soft limiter (tanh — smooth saturation, no harsh clipping) ---
+        vocals_out = np.tanh(vocals_out)
 
-        return output
+        # --- Cross-fade with previous block to eliminate boundary clicks ---
+        if self._prev_tail is not None and vocals_out.shape[0] >= self.crossfade_size:
+            fade_in = np.linspace(0, 1, self.crossfade_size, dtype=np.float32)[:, np.newaxis]
+            fade_out = 1.0 - fade_in
+            vocals_out[:self.crossfade_size] = (
+                vocals_out[:self.crossfade_size] * fade_in +
+                self._prev_tail * fade_out
+            )
+        self._prev_tail = vocals_out[-self.crossfade_size:].copy() if vocals_out.shape[0] >= self.crossfade_size else None
+
+        return vocals_out
 
     def audio_callback(self, indata, outdata, frames, time_info, status):
         """sounddevice duplex stream callback."""
@@ -195,11 +179,9 @@ class AudioWorker(QObject):
     def start_stream(self):
         """Start the duplex audio stream (BlackHole input → speakers output)."""
         self.buffer = np.zeros([self.max_buffer_size, CHANNELS]).astype(np.float32)
-        self.ola_buffer = np.zeros(OLA_WINDOW_SIZE + OLA_HOP_SIZE, dtype=np.float32)
-        self._inference_counter = 0
+        self._prev_tail = None
         self._buffer_fill = 0
         self._warmed_up = False
-        self._prev_output = np.zeros((OLA_HOP_SIZE, CHANNELS), dtype=np.float32)
 
         # Auto-detect BlackHole if not set
         if self.input_device_idx is None:
