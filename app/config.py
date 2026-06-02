@@ -2,19 +2,11 @@
 SAMPLE_RATE = 44100
 CHANNELS = 2
 BLOCK_SIZE = 4048
-MAX_BUFFER_SIZE = 16000
+MAX_BUFFER_SIZE = 88200     # 2.0 seconds (was 0.36s)
 BACK_OFFSET = 1024
 
-# Input normalization
-TARGET_RMS = 0.1             # Target input RMS level
-MAX_GAIN = 10.0              # Maximum normalization gain
-
-# Buffer warm-up
-WARMUP_FILL_RATIO = 0.5      # Start output when buffer is 50% full
-
-# Vocal enrichment
-VOCAL_MIX_RATIO = 0.85       # 85% vocals
-OTHER_MIX_RATIO = 0.15       # 15% other (reverb, harmonics)
+# Music detection
+MUSIC_THRESHOLD = 0.01      # Energy threshold to detect music presence
 
 # BlackHole virtual audio device
 BLACKHOLE_DEVICE_NAME = "BlackHole 2ch"
