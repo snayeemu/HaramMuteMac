@@ -60,6 +60,10 @@ class AudioWorker(QObject):
         self.back = BACK_OFFSET
         self.buffer = None
 
+        # Cross-fade state for smooth block transitions
+        self._prev_tail = None
+        self.crossfade_size = 512
+
     def _select_device(self):
         """Select best available device: MPS (Apple Silicon) > CPU."""
         if hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
@@ -104,6 +108,20 @@ class AudioWorker(QObject):
 
         # Apply back offset for latency compensation
         vocals = vocals[-self.block_size - self.back: -self.back if self.back > 0 else None, :]
+
+        # Clip to valid audio range to prevent digital distortion
+        vocals = np.clip(vocals, -1.0, 1.0)
+
+        # Cross-fade with previous block to eliminate boundary clicks
+        if self._prev_tail is not None and vocals.shape[0] >= self.crossfade_size:
+            fade_in = np.linspace(0, 1, self.crossfade_size, dtype=np.float32)[:, np.newaxis]
+            fade_out = 1.0 - fade_in
+            vocals[:self.crossfade_size] = (
+                vocals[:self.crossfade_size] * fade_in +
+                self._prev_tail * fade_out
+            )
+        self._prev_tail = vocals[-self.crossfade_size:].copy() if vocals.shape[0] >= self.crossfade_size else None
+
         return vocals
 
     def audio_callback(self, indata, outdata, frames, time_info, status):
@@ -125,6 +143,7 @@ class AudioWorker(QObject):
     def start_stream(self):
         """Start the duplex audio stream (BlackHole input → speakers output)."""
         self.buffer = np.zeros([self.max_buffer_size, CHANNELS]).astype(np.float32)
+        self._prev_tail = None
 
         # Auto-detect BlackHole if not set
         if self.input_device_idx is None:
