@@ -19,7 +19,6 @@ import torchaudio.utils.download as ta_download
 from app.config import (
     SAMPLE_RATE, CHANNELS, BLOCK_SIZE, MAX_BUFFER_SIZE,
     BACK_OFFSET, MODEL_CACHE_DIR, BLACKHOLE_DEVICE_NAME,
-    MUSIC_THRESHOLD,
 )
 
 # Disable download progress bar (causes PyQt crash)
@@ -39,7 +38,7 @@ def find_blackhole_device():
 
 
 class AudioWorker(QObject):
-    """Handles model loading and real-time audio stream processing."""
+    """Handles the heavy lifting: Model loading and Audio Stream."""
 
     finished = pyqtSignal()
     log_signal = pyqtSignal(str)
@@ -53,12 +52,11 @@ class AudioWorker(QObject):
         self.device = None
         self.model = None
         self.input_device_idx = None
-        self.output_device_idx = None
-
-        # Audio config
+        # Current Config (same defaults as original)
         self.block_size = BLOCK_SIZE
         self.max_buffer_size = MAX_BUFFER_SIZE
         self.back = BACK_OFFSET
+        self.output_device_idx = None
         self.buffer = None
 
     def _select_device(self):
@@ -83,12 +81,12 @@ class AudioWorker(QObject):
         self.model_loaded.emit()
 
     def extract_vocals(self, chunk):
-        """Run Demucs inference, detect music, return vocals or pass through."""
-        # Append to rolling buffer
+        """Run Demucs inference — matches original MusicMute logic exactly."""
+        # Update buffer (same as original)
         self.buffer = np.concatenate([self.buffer, chunk], axis=0)
         self.buffer = self.buffer[-self.max_buffer_size:, :]
 
-        # Run inference
+        # To tensor on target device
         x = torch.from_numpy(self.buffer.T).unsqueeze(0).to(self.device)
 
         with torch.no_grad():
@@ -100,29 +98,16 @@ class AudioWorker(QObject):
         block_ms = (self.block_size / SAMPLE_RATE) * 1000
         self.timing_signal.emit(processing_ms, block_ms)
 
-        # Extract stems (Demucs output: [drums, bass, other, vocals])
-        drums = out[0][0].cpu().numpy()
-        bass = out[0][1].cpu().numpy()
-        other = out[0][2].cpu().numpy()
+        # Extract vocals (index 3: drums, bass, other, vocals)
         vocals = out[0][3].cpu().numpy().T.astype(np.float32)
 
-        # Detect if there's actual music in the audio
-        drums_energy = np.sqrt(np.mean(drums ** 2))
-        bass_energy = np.sqrt(np.mean(bass ** 2))
-        other_energy = np.sqrt(np.mean(other ** 2))
-        music_energy = drums_energy + bass_energy + other_energy
+        # Apply the BACK offset logic (same as original)
+        vocals = vocals[-self.block_size - self.back: -self.back if self.back > 0 else None, :]
 
-        if music_energy < MUSIC_THRESHOLD:
-            # No music detected — pass through original audio unchanged
-            result = self.buffer[-self.block_size - self.back: -self.back if self.back > 0 else None, :]
-        else:
-            # Music detected — extract vocals to remove it
-            result = vocals[-self.block_size - self.back: -self.back if self.back > 0 else None, :]
+        # Soft limiter — prevents harsh clipping on loud passages
+        vocals = np.tanh(vocals)
 
-        # Soft limiter
-        result = np.tanh(result)
-
-        return result.astype(np.float32)
+        return vocals
 
     def audio_callback(self, indata, outdata, frames, time_info, status):
         """sounddevice duplex stream callback."""
@@ -168,9 +153,9 @@ class AudioWorker(QObject):
             )
             self.stream.start()
             self.is_running = True
-            self.log_signal.emit("Audio stream started.")
+            self.log_signal.emit("Stream started.")
         except Exception as e:
-            self.log_signal.emit(f"Start error: {e}")
+            self.log_signal.emit(f"Start Error: {e}")
 
     def stop_stream(self):
         """Stop the audio stream."""
@@ -178,7 +163,7 @@ class AudioWorker(QObject):
             self.stream.stop()
             self.stream.close()
             self.is_running = False
-            self.log_signal.emit("Audio stream stopped.")
+            self.log_signal.emit("Stream stopped.")
 
     def resource_path(self, relative_path):
         """Get absolute path, works for dev and for PyInstaller."""
