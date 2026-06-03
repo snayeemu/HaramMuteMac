@@ -30,34 +30,55 @@ If you just want to use MusicMute without touching Terminal or Python:
 BlackHole is a free audio tool that lets MusicMute hear your Mac's audio.
 
 1. Open **Terminal** (press `Cmd + Space`, type "Terminal", press Enter)
-2. Paste this and press Enter:
+2. Paste this command and press Enter:
    ```bash
    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
    ```
-3. After Homebrew installs, paste this and press Enter:
+   > This installs **Homebrew**, a tool that helps install software on Mac. Follow any on-screen instructions.
+3. After Homebrew finishes, paste this and press Enter:
    ```bash
    brew install blackhole-2ch
    ```
-4. **Restart your Mac** (Apple logo → Restart)
+4. **Restart your Mac** (click the Apple logo  in the top-left corner → Restart)
 
 After restarting, verify BlackHole is installed:
-1. Open **System Settings** → **Sound** → **Output**
-2. You should see **BlackHole 2ch** in the list
+1. Open **System Settings** (click the Apple logo → System Settings)
+2. Click **Sound** in the left sidebar
+3. Under **Output**, you should see **BlackHole 2ch** in the list
 
 ### Step 2 — Download MusicMute
 
-Download `MusicMute.app` from the [Releases](https://github.com/snayeemu/HaramMuteMac/releases) page.
+1. Go to the [Releases](https://github.com/snayeemu/HaramMuteMac/releases) page
+2. Click on **MusicMute-macOS-arm64.zip** to download it
+3. Once downloaded, double-click the `.zip` file to extract it
+4. Drag **MusicMute.app** into your **Applications** folder
 
-### Step 3 — Use It
+### Step 3 — Open the App (Important — Read This!)
+
+**macOS will block the app on your first try.** This is normal — Apple blocks apps that are not from the App Store. Here is how to allow it:
 
 1. **Double-click** `MusicMute.app` to open it
-2. The app appears in your **menu bar** (top-right of screen, near the clock)
-3. Click the menu bar icon and select **Show Window**
-4. Wait for "Model loaded" message (first launch may take a minute)
-5. In the app, select your **speakers or headphones** as Output Device
-6. Open **System Settings → Sound → Output** and select **BlackHole 2ch**
-7. Click **Start Service** in the app
-8. Play any audio — YouTube, Spotify, anything — you'll hear only vocals
+2. A popup will appear saying **"MusicMute" can't be opened because it is from an unidentified developer.** Click **OK**
+3. Now open **System Settings** (click the Apple logo → System Settings)
+4. Click **Privacy & Security** in the left sidebar
+5. Scroll down to the **Security** section
+6. You will see a message like: **"MusicMute" was blocked from use because it is not from an identified developer.** Next to it, click **Open Anyway**
+7. A new popup will appear — click **Open** to confirm
+8. Enter your Mac password if asked
+
+> **You only need to do this once.** After the first time, the app will open normally every time.
+
+### Step 4 — Use It
+
+1. The app appears in your **menu bar** (top-right of screen, near the clock)
+2. Click the menu bar icon and select **Show Window**
+3. Wait for the **"Model loaded"** message (first launch may take a minute)
+4. In the app, select your **speakers or headphones** from the "Output Device" dropdown
+5. Open **System Settings → Sound → Output** and select **BlackHole 2ch**
+6. Click **Start Service** in the app
+7. Play any audio — YouTube, Spotify, anything — you will hear only vocals
+
+> **To stop:** Click "Stop Service" in the app, then switch your Mac's output back to your normal speakers (System Settings → Sound → Output → your speakers).
 
 ---
 
@@ -198,6 +219,19 @@ python -m app.main
 1. Make sure you activated the virtual environment: `source .venv/bin/activate`
 2. Make sure all dependencies are installed: `pip install torch torchaudio numpy sounddevice PyQt6 certifi`
 3. Try running from Terminal to see the error: `python -m app.main`
+
+### macOS says "can't be opened because it is from an unidentified developer"
+
+This is normal. Apple blocks apps that are not from the App Store. To fix it:
+
+1. Open **System Settings** (click the Apple logo → System Settings)
+2. Click **Privacy & Security** in the left sidebar
+3. Scroll down to the **Security** section
+4. Click **Open Anyway** next to the message about MusicMute being blocked
+5. Click **Open** in the popup to confirm
+6. Enter your Mac password if asked
+
+**You only need to do this once.** After the first time, the app will open normally.
 
 ### I can't hear my other apps anymore
 
