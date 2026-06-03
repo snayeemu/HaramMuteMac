@@ -104,9 +104,6 @@ class AudioWorker(QObject):
         # Apply the BACK offset logic (same as original)
         vocals = vocals[-self.block_size - self.back: -self.back if self.back > 0 else None, :]
 
-        # Soft limiter — prevents harsh clipping on loud passages
-        vocals = np.tanh(vocals)
-
         return vocals
 
     def audio_callback(self, indata, outdata, frames, time_info, status):
